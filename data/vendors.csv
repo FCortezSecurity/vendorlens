@@ -1,0 +1,16 @@
+vendor_id,vendor_name,category,service_description,data_types,data_sensitivity,access_level,business_criticality,can_change_dns_email_or_payments,has_soc2,internal_owner,contract_renewal
+V01,NameAnchor Domains,Domain registrar and DNS,Hosts the firm's domain names and DNS records,None (DNS records only),1,3,4,yes,unknown,IT Manager,2027-03-15
+V02,Skybridge Workspace,Email and collaboration,Email calendar chat and file sharing for all staff,Tenant PII; lease documents; financial data; wire instructions,4,4,4,yes,yes,IT Manager,2027-06-30
+V03,ShieldPoint Endpoint,Endpoint security,Antivirus and device protection agents on every computer,Device telemetry; file metadata,2,4,3,no,yes,IT Manager,2027-02-01
+V04,Lantern Cyber Insurance,Cyber insurance carrier,Cyber liability policy and external security scanning,Company security posture; employee count; revenue,3,1,3,no,unknown,Operations Director,2027-09-01
+V05,PropertyPilot,Property management software,Tenant records leases work orders and rent ledgers,Tenant PII; lease terms; payment history,4,3,4,no,yes,Property Operations Lead,2027-05-01
+V06,RentFlow Payments,Payment processing,Collects rent and tenant payments online,Cardholder data; bank account details; tenant PII,4,3,4,yes,yes,Controller,2027-04-10
+V07,Keystone Title & Escrow,Escrow and title partner,Handles closing funds and wire transfers for property deals,Wire instructions; buyer and seller financial data,4,2,4,yes,unknown,Controller,2027-08-15
+V08,PhishSafe Training,Security awareness platform,Sends simulated phishing emails and tracks training,Employee names and email addresses,2,2,2,no,yes,IT Manager,2027-01-31
+V09,VaultCloud Backup,Cloud storage and backup,Encrypted offsite backups of servers and shared files,Copies of all company files including tenant PII,4,2,3,no,yes,IT Manager,2027-07-01
+V10,LedgerWorks Accounting,Accounting and ERP software,General ledger payroll and accounts payable,Financial records; payroll; vendor bank details,4,2,3,no,yes,Controller,2027-11-30
+V11,SignSure,E-signature platform,Collects signatures on leases and contracts,Signed lease documents; signer identities,3,2,3,no,yes,Property Operations Lead,2027-10-01
+V12,ClearLine Voice,Telecom and VoIP,Office phone lines and voicemail,Call metadata; voicemail recordings,2,2,3,no,unknown,IT Manager,2027-12-01
+V13,GateWatch Security Systems,Building access and CCTV,Door badge readers and security cameras at managed buildings,Badge logs; camera footage,2,3,2,no,no,Property Operations Lead,2027-06-01
+V14,SiteForge Hosting,Website and CMS hosting,Hosts the public marketing website,Public property listings; contact form submissions,1,2,2,no,no,Marketing Lead,2027-03-01
+V15,ShredRight Services,Document shredding,On-site destruction of paper records,Paper documents with tenant and financial information,3,1,1,no,not_applicable,Operations Director,2027-05-20

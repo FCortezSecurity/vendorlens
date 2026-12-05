@@ -1,0 +1,142 @@
+{
+  "_comment_1": "SIMULATED DNS DATA. Every domain here ends in .example, a name reserved for documentation that can never resolve on the real internet. These records are invented for the VendorLens demo and describe no real company.",
+  "_comment_2": "Each key is a DNS name and each value is the list of TXT records published at that name. A name that is missing from this file behaves like a name with no records.",
+  "_comment_3": "IP addresses come from ranges reserved for documentation (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24).",
+
+  "nameanchor-domains.example": [
+    "v=spf1 include:_spf.nameanchor-domains.example -all",
+    "MS=ms12345678"
+  ],
+  "_spf.nameanchor-domains.example": [
+    "v=spf1 ip4:203.0.113.0/24 ip4:198.51.100.0/24 -all"
+  ],
+  "_dmarc.nameanchor-domains.example": [
+    "v=DMARC1; p=none; rua=mailto:dmarc-reports@nameanchor-domains.example"
+  ],
+
+  "skybridge-workspace.example": [
+    "v=spf1 include:_spf.skybridge-workspace.example -all"
+  ],
+  "_spf.skybridge-workspace.example": [
+    "v=spf1 ip4:192.0.2.0/24 ip4:198.51.100.128/25 -all"
+  ],
+  "_dmarc.skybridge-workspace.example": [
+    "v=DMARC1; p=reject; sp=reject; pct=100; rua=mailto:dmarc@skybridge-workspace.example"
+  ],
+
+  "shieldpoint-endpoint.example": [
+    "v=spf1 include:_spf.shieldpoint-endpoint.example -all"
+  ],
+  "_spf.shieldpoint-endpoint.example": [
+    "v=spf1 ip4:192.0.2.64/26 -all"
+  ],
+  "_dmarc.shieldpoint-endpoint.example": [
+    "v=DMARC1; p=quarantine; pct=50; rua=mailto:dmarc@shieldpoint-endpoint.example"
+  ],
+
+  "lantern-cyber.example": [
+    "v=spf1 ip4:192.0.2.200 ~all"
+  ],
+  "_dmarc.lantern-cyber.example": [
+    "v=DMARC1; p=reject; rua=mailto:dmarc@lantern-cyber.example"
+  ],
+
+  "propertypilot.example": [
+    "v=spf1 include:mail.propertypilot.example -all",
+    "propertypilot-domain-verification=9f3a1c"
+  ],
+  "mail.propertypilot.example": [
+    "v=spf1 ip4:203.0.113.64/26 -all"
+  ],
+  "_dmarc.propertypilot.example": [
+    "v=DMARC1; p=none"
+  ],
+
+  "rentflow-payments.example": [
+    "v=spf1 include:_spf.rentflow-payments.example -all"
+  ],
+  "_spf.rentflow-payments.example": [
+    "v=spf1 ip4:192.0.2.128/26 -all"
+  ],
+  "_dmarc.rentflow-payments.example": [
+    "v=DMARC1; p=reject; pct=100; rua=mailto:dmarc@rentflow-payments.example"
+  ],
+
+  "keystone-title.example": [
+    "v=spf1 include:mailer.keystone-title.example ?all"
+  ],
+  "mailer.keystone-title.example": [
+    "v=spf1 ip4:192.0.2.10 ip4:192.0.2.11 -all"
+  ],
+
+  "phishsafe-training.example": [
+    "v=spf1 include:_spf.phishsafe-training.example -all"
+  ],
+  "_spf.phishsafe-training.example": [
+    "v=spf1 ip4:198.51.100.32/27 -all"
+  ],
+  "_dmarc.phishsafe-training.example": [
+    "v=DMARC1; p=quarantine; rua=mailto:dmarc@phishsafe-training.example"
+  ],
+
+  "vaultcloud-backup.example": [
+    "v=spf1 include:spf1.vaultcloud-backup.example include:spf2.vaultcloud-backup.example include:spf3.vaultcloud-backup.example include:spf4.vaultcloud-backup.example mx a -all"
+  ],
+  "spf1.vaultcloud-backup.example": [
+    "v=spf1 a mx ip4:192.0.2.0/25 -all"
+  ],
+  "spf2.vaultcloud-backup.example": [
+    "v=spf1 a mx -all"
+  ],
+  "spf3.vaultcloud-backup.example": [
+    "v=spf1 a mx -all"
+  ],
+  "spf4.vaultcloud-backup.example": [
+    "v=spf1 a mx -all"
+  ],
+  "_dmarc.vaultcloud-backup.example": [
+    "v=DMARC1; p=quarantine; rua=mailto:dmarc@vaultcloud-backup.example"
+  ],
+
+  "ledgerworks-accounting.example": [
+    "v=spf1 include:_spf.ledgerworks-accounting.example -all"
+  ],
+  "_spf.ledgerworks-accounting.example": [
+    "v=spf1 ip4:198.51.100.64/26 -all"
+  ],
+  "_dmarc.ledgerworks-accounting.example": [
+    "v=DMARC1; p=reject; sp=none; rua=mailto:dmarc@ledgerworks-accounting.example"
+  ],
+
+  "signsure.example": [
+    "v=spf1 include:_spf.signsure.example -all"
+  ],
+  "_spf.signsure.example": [
+    "v=spf1 ip4:203.0.113.128/25 -all"
+  ],
+  "_dmarc.signsure.example": [
+    "v=DMARC1; p=none; rua=mailto:dmarc@signsure.example"
+  ],
+
+  "clearline-voice.example": [
+    "v=spf1 ip4:203.0.113.200 ptr -all"
+  ],
+
+  "gatewatch-security.example": [
+    "site-verification=gw-7d41e9"
+  ],
+
+  "siteforge-hosting.example": [
+    "v=spf1 include:_spf.siteforge-hosting.example -all"
+  ],
+  "_dmarc.siteforge-hosting.example": [
+    "v=DMARC1; p=reject; rua=mailto:dmarc@siteforge-hosting.example"
+  ],
+
+  "shredright-services.example": [
+    "v=spf1 -all"
+  ],
+  "_dmarc.shredright-services.example": [
+    "v=DMARC1; p=reject; rua=mailto:dmarc@shredright-services.example"
+  ]
+}

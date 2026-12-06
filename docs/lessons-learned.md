@@ -2,6 +2,34 @@
 
 A running log of problems hit while building VendorLens and what was changed because of them. Newest phase first.
 
+## Phase 5: Dashboard and executive summary
+
+### A chart can be wrong without any error
+
+**What happened.** The first version of the overview chart drew the lines but none of the dots. There was no error and all the tests passed. The cause was a data-reshaping step that listed the same column twice, so the chart quietly had nothing to plot for the dots. In the same chart, half of the vendor names were being hidden because the labels collided, and long names were cut off with "...".
+
+**How it was found.** By opening the page in a browser and looking at it. No test of the numbers could have caught it, because the numbers were right and only the picture was wrong.
+
+**The fix.** Reshape the data correctly, show every label, and add a legend. Every tab was then checked again by eye.
+
+**Takeaway.** Tests prove the logic. Only looking proves the picture. Do both for anything people will read as a chart.
+
+### A table that says nothing should be removed
+
+An early idea was a table of "vendors whose rating differs from their tier". On the sample data it listed 7 of 15 vendors, all marked "lower". That is not insight: the tier cut-offs (80, 55, 35) and the rating cut-offs (70, 50, 30) are different scales, and controls always reduce risk, so most vendors move. The table was removed. A feature that is always true tells the reader nothing.
+
+### "What if" has to re-run the model
+
+Choosing several fixes at once cannot be done by adding up the single-fix numbers, because the technical gap has a ceiling and the sources are averaged. The dashboard scores the vendor again with the chosen items fixed. Tests confirm that one fix matches the number already shown in the ranking, that fixing more never raises a score, and that fixing everything reaches the floor of 60% of inherent risk for every vendor.
+
+### Keep the drawing code thin
+
+All the numbers live in `data.py`, and the Streamlit file only draws them. That made 40 tests possible without a browser, and it means the dashboard and the command-line tools cannot disagree. The summary reuses the same layer, so it is generated, not written by hand.
+
+### Mutation testing found a gap, again
+
+One of the 13 deliberate bugs survived: dropping the "renewal date is not in the past" condition. The sample data has no past renewal, so nothing exercised it. A test with a contract that renewed yesterday and one that renews today now covers the boundary.
+
 ## Phase 4: Questionnaire and review tracker
 
 ### A check that could not run is not a contradiction

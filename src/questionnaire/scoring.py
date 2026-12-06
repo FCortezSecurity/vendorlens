@@ -180,15 +180,15 @@ class QuestionnaireResult:
     def mismatches(self) -> tuple:
         return tuple(r.question_id for r in self.results if r.mismatch)
 
-    def gap_if_fixed(self, question_id: str) -> Optional[float]:
-        """The gap this vendor would have if one question earned full credit."""
+    def gap_if_fixed(self, *question_ids: str) -> Optional[float]:
+        """The gap this vendor would have if the named questions earned full credit."""
         counted = self._counted()
         total = sum(r.weight for r in counted)
         if self.status != "scored" or total == 0:
             return self.gap
         earned = sum(r.weight * r.credit for r in counted)
         for r in counted:
-            if r.question_id == question_id:
+            if r.question_id in question_ids:
                 earned += r.weight * (1.0 - r.credit)
         return 1.0 - earned / total
 

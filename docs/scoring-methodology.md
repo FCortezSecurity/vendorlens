@@ -166,7 +166,7 @@ python -m src.scoring.risk
 
 ## How the results were checked
 
-- **291 automated tests** cover each formula, the edge cases, the invariants below, the questionnaire and tracker rules, and the sample results.
+- **343 automated tests** cover each formula, the edge cases, the invariants below, the questionnaire and tracker rules, and the sample results.
 - **Invariants:** no vendor scores above its inherent risk or below 60% of it; worse controls never lower a score; a worse questionnaire never lowers a score; fixes add up to the distance to the floor.
 - **Deliberate bugs.** Bugs were introduced into the code by hand and each one made at least one test fail: seven in the scoring in Phase 3, then 13 more in the Phase 4 logic (for example, counting an ERROR as a contradiction, moving the 60-day and 30-day boundaries by one day, changing a source weight, and dropping the best-case flag). None survived.
 - **Sensitivity.** The model was re-run under 36 combinations of assumptions (four ways of weighting the sources, three reduction caps of 0.3/0.4/0.5, and three technical gap caps of 30/50/70). **Keystone ranked first in all 36** and was rated Critical in 33. The three exceptions all combine the most generous reduction cap (50%) with the loosest technical cap (70), and Keystone then scores between 68.2 and 69.9, just under the cut-off. The ranking is robust. The label depends on where the line is drawn.

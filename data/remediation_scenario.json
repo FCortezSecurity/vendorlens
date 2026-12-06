@@ -1,0 +1,79 @@
+{
+  "_comment_1": "SIMULATED SCENARIO. It describes fixes that a fictional vendor makes to invented DNS records. The questionnaire answers are invented too.",
+  "_comment_2": "Steps are applied in order and each one is cumulative: step 3 includes steps 1 and 2. Time is held fixed at the date of the sample data, so only the fixes change the numbers.",
+  "vendor_id": "V07",
+  "steps": [
+    {
+      "id": "dmarc-monitor",
+      "title": "Publish a DMARC record (monitoring only)",
+      "description": "Keystone publishes its first DMARC record with p=none and a reporting address, the normal first step because it breaks nothing.",
+      "dns": {
+        "_dmarc.keystone-title.example": [
+          "v=DMARC1; p=none; rua=mailto:dmarc-reports@keystone-title.example"
+        ]
+      }
+    },
+    {
+      "id": "spf-hardfail",
+      "title": "Change the SPF rule from ?all to -all",
+      "description": "The default rule now says that mail from unlisted servers should fail.",
+      "dns": {
+        "keystone-title.example": [
+          "v=spf1 include:mailer.keystone-title.example -all"
+        ]
+      }
+    },
+    {
+      "id": "questionnaire",
+      "title": "Return the security questionnaire",
+      "description": "Keystone answers all 25 questions. Most answers are yes. Four are partial and one is a real gap (no supplier reviews). It answers \"partial\" to the DMARC question because enforcement is still being rolled out, which is honest and matches what the DNS shows.",
+      "questionnaire": {
+        "requested": "2026-09-15",
+        "submitted": "2026-12-04",
+        "answers": {
+          "Q01": "yes",
+          "Q02": "yes",
+          "Q03": "yes",
+          "Q04": "yes",
+          "Q05": "yes",
+          "Q06": "partial",
+          "Q07": "yes",
+          "Q08": "yes",
+          "Q09": "yes",
+          "Q10": "yes",
+          "Q11": "yes",
+          "Q12": "partial",
+          "Q13": "yes",
+          "Q14": "yes",
+          "Q15": "no",
+          "Q16": "yes",
+          "Q17": "partial",
+          "Q18": "yes",
+          "Q19": "partial",
+          "Q20": "yes",
+          "Q21": "yes",
+          "Q22": "yes",
+          "Q23": "no",
+          "Q24": "yes",
+          "Q25": "yes"
+        }
+      }
+    },
+    {
+      "id": "soc2",
+      "title": "Provide an independent SOC 2 report",
+      "description": "Keystone provides a SOC 2 Type II report, so the inventory entry changes from unknown to yes.",
+      "soc2": "yes"
+    },
+    {
+      "id": "dmarc-enforce",
+      "title": "Enforce DMARC (quarantine)",
+      "description": "After a few weeks of reports show that legitimate mail passes, the policy moves from p=none to p=quarantine for all mail and subdomains.",
+      "dns": {
+        "_dmarc.keystone-title.example": [
+          "v=DMARC1; p=quarantine; pct=100; sp=quarantine; rua=mailto:dmarc-reports@keystone-title.example"
+        ]
+      }
+    }
+  ]
+}

@@ -46,6 +46,10 @@ class SimulatedDnsSource:
     def get_txt(self, name: str) -> list:
         return list(self._records.get(_clean(name), []))
 
+    def records(self) -> dict:
+        """A copy of every record, so a scenario can change some and build a new source."""
+        return {name: list(values) for name, values in self._records.items()}
+
 
 class LiveDnsSource:
     """DNS answers from real DNS servers (TXT lookups only)."""

@@ -25,6 +25,7 @@ from src.dashboard.data import (  # noqa: E402
     rating_counts, simulate_fixes, table_rows, vendor_findings,
 )
 from src.questionnaire.tracker import STATE_LABEL  # noqa: E402
+from src.remediation.scenario import cutoff_note, load_scenario, run_scenario, to_markdown  # noqa: E402
 from src.reporting.summary import build_summary  # noqa: E402
 from src.scoring.risk import RATING_ORDER, RATING_THRESHOLDS, SOURCE_WEIGHTS  # noqa: E402
 
@@ -39,6 +40,11 @@ st.set_page_config(page_title="VendorLens", page_icon=":mag:", layout="wide")
 @st.cache_data(show_spinner=False)
 def get_portfolio(as_of: date):
     return load_portfolio(as_of)
+
+
+@st.cache_resource(show_spinner=False)
+def get_remediation(as_of: date):
+    return run_scenario(load_scenario(), as_of)
 
 
 # ---------------------------------------------------------------------------
@@ -56,8 +62,8 @@ with st.sidebar:
     portfolio = get_portfolio(as_of)
     st.caption(f"{len(portfolio.scores)} vendors | {FIRM_NAME}")
 
-tab_overview, tab_vendor, tab_reviews, tab_summary, tab_method = st.tabs(
-    ["Overview", "Vendor detail", "Review tracker", "Executive summary", "How it works"])
+tab_overview, tab_vendor, tab_reviews, tab_fix, tab_summary, tab_method = st.tabs(
+    ["Overview", "Vendor detail", "Review tracker", "Remediation", "Executive summary", "How it works"])
 
 # ---------------------------------------------------------------------------
 # Overview
@@ -217,6 +223,83 @@ with tab_reviews:
         st.markdown("**Needs attention**")
         for r in flagged:
             st.markdown(f"- **{r.vendor_name}** ({r.vendor_id}): " + "; ".join(r.flags))
+
+# ---------------------------------------------------------------------------
+# Remediation
+# ---------------------------------------------------------------------------
+
+with tab_fix:
+    report = get_remediation(as_of)
+    st.subheader(f"If {report.vendor_name} fixes things, does the score come down?")
+    st.caption("A simulated set of fixes is applied one at a time and the whole program is re-run after each. "
+               f"Everything is measured as of {report.as_of}, so only the fixes change the numbers.")
+    final_rating = report.steps[-1].rating
+    before = find_score(report.baseline, report.vendor_id)
+    f1, f2, f3 = st.columns(3)
+    f1.metric("Today", report.before_score, help=before.rating)
+    f2.metric("After all fixes", report.after_score, delta=f"{report.after_score - report.before_score:.1f}",
+              delta_color="inverse", help=final_rating)
+    f3.metric("Rating after all fixes", final_rating)
+    if final_rating != before.rating:
+        f3.caption(f"Changes from {before.rating} to {final_rating}.")
+
+    labels = ["0. Today"] + [f"{n}. {r.step.title}" for n, r in enumerate(report.steps, start=1)]
+    trail = pd.DataFrame({
+        "Step": labels,
+        "Order": list(range(len(labels))),
+        "Score": [report.before_score] + [r.score for r in report.steps],
+        "Rating": [before.rating] + [r.rating for r in report.steps],
+    })
+    line_axis = alt.Axis(labelAngle=0, labelLimit=140, title=None, labelExpr="split(datum.label, '. ')[0]")
+    base_chart = alt.Chart(trail).encode(
+        x=alt.X("Step:N", sort=labels, axis=line_axis),
+        y=alt.Y("Score:Q", scale=alt.Scale(domain=[40, 80]), title="Residual risk score"))
+    y_scale = alt.Scale(domain=[40, 80])
+    cutoffs = pd.DataFrame({"y": [50.0, 70.0], "name": ["High from 50", "Critical from 70"]})
+    floor = pd.DataFrame({"y": [report.floor], "name": [f"Floor {report.floor:g}"]})
+    guide_lines = alt.Chart(pd.concat([cutoffs, floor])).mark_rule(strokeDash=[3, 4], opacity=0.4).encode(
+        y=alt.Y("y:Q", scale=y_scale))
+    # Cut-off labels sit above their lines and the floor label below, so the two near 50 do not collide.
+    cutoff_text = alt.Chart(cutoffs).mark_text(align="left", dx=4, dy=-6, fontSize=11, opacity=0.7).encode(
+        y=alt.Y("y:Q", scale=y_scale), text="name:N", x=alt.value(4))
+    floor_text = alt.Chart(floor).mark_text(align="left", dx=4, dy=10, fontSize=11, opacity=0.7).encode(
+        y=alt.Y("y:Q", scale=y_scale), text="name:N", x=alt.value(4))
+    guide_text = cutoff_text + floor_text
+    path = base_chart.mark_line(color=RESIDUAL_COLOR, strokeWidth=2)
+    dots = base_chart.mark_circle(size=110, color=RESIDUAL_COLOR, opacity=1).encode(
+        tooltip=["Step", "Score", "Rating"])
+    numbers = base_chart.mark_text(dy=-14, fontSize=12).encode(text=alt.Text("Score:Q", format=".1f"))
+    st.altair_chart((guide_lines + guide_text + path + dots + numbers).properties(height=300), width="stretch")
+    st.caption("The vertical axis starts at 40, not 0, so the steps are visible. The dashed lines are the rating "
+               "cut-offs and the floor: even perfect controls leave 60% of the inherent risk.")
+
+    table = pd.DataFrame(
+        [{"Step": "0. Today", "Score": report.before_score, "Change": None, "Rating": before.rating,
+          "Alone": None, "Review": STATE_LABEL[find_tracker_row(report.baseline, report.vendor_id).state]}] +
+        [{"Step": f"{n}. {r.step.title}", "Score": r.score, "Change": r.change, "Rating": r.rating,
+          "Alone": r.alone_score, "Review": r.review} for n, r in enumerate(report.steps, start=1)])
+    st.dataframe(table, hide_index=True, width="stretch", height=38 + 35 * len(table),
+                 column_config={"Score": st.column_config.NumberColumn(format="%.1f"),
+                                "Change": st.column_config.NumberColumn(format="%+.1f"),
+                                "Alone": st.column_config.NumberColumn(
+                                    format="%.1f", help="The score if only this step were applied to today's data.")})
+
+    note = cutoff_note(report.after_score)
+    if note:
+        st.warning(f"Borderline: {note}")
+    st.markdown(f"**What did not change.** Inherent risk is still {report.inherent}, and the floor is "
+                f"{report.floor}. Other vendors' scores are "
+                f"{'unchanged' if report.other_vendors_unchanged() else 'CHANGED'}.")
+
+    for n, r in enumerate(report.steps, start=1):
+        with st.expander(f"{n}. {r.step.title}"):
+            st.write(r.step.description)
+            for c in r.finding_changes:
+                st.markdown(f"- `{c.rule_id}` {c.title}: {c.before} to {c.after}")
+            if not r.finding_changes:
+                st.caption("No technical finding changed in this step.")
+    st.download_button("Download the report as Markdown", to_markdown(report),
+                       file_name=f"remediation-{report.vendor_id}.md", mime="text/markdown")
 
 # ---------------------------------------------------------------------------
 # Executive summary

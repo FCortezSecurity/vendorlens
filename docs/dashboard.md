@@ -22,6 +22,7 @@ The page opens at http://localhost:8501. Everything runs on your own machine and
 | **Overview** | Which vendors should we worry about first? | Counts at each rating, a chart of inherent versus residual risk for every vendor, and a sortable table with the biggest fix for each |
 | **Vendor detail** | Why is this vendor rated this way, and what would change it? | The score, the three evidence sources with their gaps, review flags, a "what if we fixed something?" tool, the technical findings and the questionnaire answers |
 | **Review tracker** | Who do we need to chase? | The review state of every vendor, and who needs attention and why |
+| **Remediation** | If the worst vendor fixes things, does the score come down? | The five fixes applied one at a time, a chart of the score after each, and what did not change (see [remediation-demo.md](remediation-demo.md)) |
 | **Executive summary** | What would I tell my manager? | A one-page brief with a download button |
 | **How it works** | How is a score made? | The model in four steps |
 
@@ -72,7 +73,7 @@ The Streamlit file only draws. Everything it shows comes from `data.py`, which c
 ## How it was checked
 
 - **Data layer and summary:** 40 tests cover the table, the rating counts, the what-if tool (including that fixing more never makes a score worse, and that fixing everything reaches the floor for every vendor) and every section of the summary.
-- **The page itself:** 12 tests load the real Streamlit page and check that it runs without errors, that the counts are right, that choosing a vendor or fixes changes what is shown, and that moving the report date changes the tracker. These are skipped if Streamlit is not installed, so the core tests never depend on it.
+- **The page itself:** 14 tests load the real Streamlit page and check that it runs without errors, that the counts are right, that choosing a vendor or fixes changes what is shown, and that moving the report date changes the tracker. These are skipped if Streamlit is not installed, so the core tests never depend on it.
 - **Deliberate bugs:** 13 bugs were introduced into the new code by hand (for example, a flipped sign on the control credit, ignoring the best-case marker, and counting a contract that renewed yesterday). One survived at first: nothing tested a renewal date in the past. A test was added for it, and the bug is now caught.
 - **Looked at in a browser.** Every tab was opened in a real browser. This found problems that no test would have, listed in [lessons-learned.md](lessons-learned.md).
 

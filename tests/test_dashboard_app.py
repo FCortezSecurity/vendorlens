@@ -23,9 +23,9 @@ def test_the_page_loads_without_errors(app):
     assert not app.exception
 
 
-def test_it_has_five_tabs(app):
-    assert [t.label for t in app.tabs] == ["Overview", "Vendor detail", "Review tracker", "Executive summary",
-                                           "How it works"]
+def test_it_has_six_tabs(app):
+    assert [t.label for t in app.tabs] == ["Overview", "Vendor detail", "Review tracker", "Remediation",
+                                           "Executive summary", "How it works"]
 
 
 def test_the_overview_shows_the_rating_counts(app):
@@ -81,3 +81,12 @@ def test_moving_the_report_date_forward_changes_the_tracker(app):
     app.sidebar.date_input[0].set_value(date(2027, 3, 1)).run()
     assert not app.exception
     assert metrics(app)["Review overdue"] == "4"
+
+
+def test_the_remediation_tab_shows_before_and_after(app):
+    m = metrics(app)
+    assert (m["Today"], m["After all fixes"], m["Rating after all fixes"]) == ("74.9", "49.4", "Medium")
+
+
+def test_the_remediation_tab_warns_that_the_result_is_borderline(app):
+    assert any("Borderline" in w.value and "49.4" in w.value for w in app.warning)

@@ -265,15 +265,18 @@ def score_vendor(vendor_id, vendor_name, inherent_score, inherent_tier, findings
         q_gap, base.control_gap, score, rating_for(score), tuple(drivers))
 
 
-def score_all(findings: list, vendors_csv: Path = DEFAULT_CSV, questionnaires: dict = None) -> list:
+def score_all(findings: list, vendors_csv: Path = DEFAULT_CSV, questionnaires: dict = None,
+              soc2_overrides: dict = None) -> list:
     """Score every vendor in the inventory, riskiest first.
 
     `questionnaires` maps vendor ID to a QuestionnaireResult. If it is not
     given, the sample responses are scored. Pass {} to leave the questionnaire
-    source out entirely.
+    source out entirely. `soc2_overrides` maps vendor ID to a replacement
+    has_soc2 value, for "what if" scenarios.
     """
     with open(vendors_csv, newline="", encoding="utf-8") as f:
         soc2 = {row["vendor_id"]: row["has_soc2"] for row in csv.DictReader(f)}
+    soc2.update(soc2_overrides or {})
     if questionnaires is None:
         questionnaires = score_all_questionnaires(findings, vendors_csv)
 

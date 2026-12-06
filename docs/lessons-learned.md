@@ -2,6 +2,28 @@
 
 A running log of problems hit while building VendorLens and what was changed because of them. Newest phase first.
 
+## Phase 6: Fix and remeasure
+
+### Hold time still, or the comparison is not fair
+
+A natural design is to date each fix: DMARC on the 11th, the questionnaire on the 18th, and so on. But moving the date forward changes other things too. By mid-February another vendor's questionnaire has expired, and its score changes. The result would mix the effect of Keystone's fixes with the effect of the calendar. The scenario measures every step as of the same date, and a check confirms that every other vendor's score is identical before and after. If that check failed, the numbers could not be trusted.
+
+### A fix has side effects the estimate does not show
+
+The ranking said publishing a DMARC record was worth -6.4 points. Doing it moved the score by -4.5. Until a DMARC record exists, the rules about its policy cannot be tested. The new record starts at `p=none`, which is a warning, so a new finding appears and takes some of the credit back. The estimate in a ranking assumes a finding turns into a pass and nothing else changes. The report now lists every finding that changed, including ones that were "not tested" before, and the methodology says driver numbers are first-order.
+
+### Say when a result is borderline
+
+After all five fixes Keystone scores 49.4, and the High cut-off is 50. Printing "Critical to Medium" alone would be true and misleading, because one weaker answer reverses it. The report now adds a borderline note whenever a score is within one point of a cut-off. The same idea came up in Phase 3, where the sensitivity runs showed the ranking was solid and the label was not.
+
+### The first run where no planted bug survived
+
+17 bugs were introduced into the new code (dropping a copy, an off-by-one at a cut-off, skipping validation, hiding a change in another vendor's score) and the tests caught every one. In Phases 4 and 5 a bug survived the first run and led to a new test. Here, the tests were written with those cases in mind from the start, including the check that would notice if a fix changed an unrelated vendor.
+
+### A stale answer is still counted
+
+After DMARC is enforced, the questionnaire still says "partial" to the DMARC question, and it still shows as a small open item. The answer was true when it was given, and nothing triggers a re-ask. This is documented as a limit instead of patched, because the right fix is a process decision (re-check when the technical evidence changes), not a scoring one.
+
 ## Phase 5: Dashboard and executive summary
 
 ### A chart can be wrong without any error

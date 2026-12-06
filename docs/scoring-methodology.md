@@ -166,7 +166,7 @@ python -m src.scoring.risk
 
 ## How the results were checked
 
-- **343 automated tests** cover each formula, the edge cases, the invariants below, the questionnaire and tracker rules, and the sample results.
+- **411 automated tests** cover each formula, the edge cases, the invariants below, the questionnaire and tracker rules, and the sample results.
 - **Invariants:** no vendor scores above its inherent risk or below 60% of it; worse controls never lower a score; a worse questionnaire never lowers a score; fixes add up to the distance to the floor.
 - **Deliberate bugs.** Bugs were introduced into the code by hand and each one made at least one test fail: seven in the scoring in Phase 3, then 13 more in the Phase 4 logic (for example, counting an ERROR as a contradiction, moving the 60-day and 30-day boundaries by one day, changing a source weight, and dropping the best-case flag). None survived.
 - **Sensitivity.** The model was re-run under 36 combinations of assumptions (four ways of weighting the sources, three reduction caps of 0.3/0.4/0.5, and three technical gap caps of 30/50/70). **Keystone ranked first in all 36** and was rated Critical in 33. The three exceptions all combine the most generous reduction cap (50%) with the loosest technical cap (70), and Keystone then scores between 68.2 and 69.9, just under the cut-off. The ranking is robust. The label depends on where the line is drawn.
@@ -175,6 +175,7 @@ python -m src.scoring.risk
 
 - **Self-reported evidence.** Technical evidence covers email authentication only. The questionnaire is the vendor's own account, with one question (Q19) cross-checked. The SOC 2 value is a yes/no/unknown entry in the inventory, **not a verified report**.
 - **Some double counting.** Q19 and the DMARC checks measure the same thing, so a weak DMARC policy is counted twice. The effect is small (for PropertyPilot, fixing Q19 is worth 0.9 of a 60.5 score) and is documented rather than hidden.
+- **Driver estimates are first-order.** A driver's value assumes the finding becomes a pass and nothing else changes. Real fixes can create new findings: publishing a DMARC record was estimated at -6.4 points but measured at -4.5, because the new record starts out as a warning. See [remediation-demo.md](remediation-demo.md).
 - **Best-case drivers are optimistic.** "Up to -12.8" assumes a perfect response.
 - **The numbers are judgments, not statistics.** There is no loss data behind them. Scores rank vendors against each other inside one firm. They are not probabilities and should not be compared with another firm's scores. For dollar estimates, a method such as FAIR would be needed.
 - **The technical gap has a ceiling.** Above 50 points everything counts as fully failed, so a vendor with many failures may see a smaller improvement from fixing one of them than expected.

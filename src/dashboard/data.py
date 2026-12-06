@@ -39,21 +39,33 @@ class Portfolio:
     responses: dict          # raw questionnaire responses
 
 
-def load_portfolio(as_of: Optional[date] = None) -> Portfolio:
-    """Run everything on the simulated data. `as_of` defaults to the date the sample data describes."""
-    file_date, responses = load_responses()
+def load_portfolio(as_of: Optional[date] = None, dns=None, responses: Optional[dict] = None,
+                   soc2_overrides: Optional[dict] = None) -> Portfolio:
+    """Run everything. By default this uses the sample data and its own date.
+
+    The optional arguments swap in different inputs, which is how the
+    remediation scenario asks "what if this vendor fixed that?" without
+    touching any file: a different DNS source, different questionnaire
+    responses, or a different SOC 2 status for some vendors.
+    """
+    file_date, file_responses = load_responses()
     as_of = as_of or file_date
+    responses = file_responses if responses is None else responses
+    dns = dns if dns is not None else SimulatedDnsSource.from_file(DEFAULT_SIMULATED_FILE)
+    soc2_overrides = soc2_overrides or {}
+
     vendors = load_and_tier()
-    findings = run_vendor_checks(SimulatedDnsSource.from_file(DEFAULT_SIMULATED_FILE))
+    findings = run_vendor_checks(dns)
     questionnaires = score_all_questionnaires(findings, responses=responses, as_of=as_of)
-    scores = score_all(findings, questionnaires=questionnaires)
+    scores = score_all(findings, questionnaires=questionnaires, soc2_overrides=soc2_overrides)
     renewals = load_renewals()
     tracker = build_tracker(vendors, questionnaires, responses, findings, renewals, as_of)
     with open(DEFAULT_CSV, newline="", encoding="utf-8") as f:
         inventory = {row["vendor_id"]: row for row in csv.DictReader(f)}
     merged = {v["vendor_id"]: {**inventory[v["vendor_id"]], **v} for v in vendors}
-    return Portfolio(as_of, merged, findings, questionnaires,
-                     scores, tracker, renewals, responses)
+    for vid, value in soc2_overrides.items():
+        merged[vid]["has_soc2"] = value
+    return Portfolio(as_of, merged, findings, questionnaires, scores, tracker, renewals, responses)
 
 
 def find_score(portfolio: Portfolio, vendor_id: str):

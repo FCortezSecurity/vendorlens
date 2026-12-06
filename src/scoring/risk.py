@@ -1,13 +1,20 @@
 """Vendor residual risk scoring.
 
 Phase 1 measured how much a vendor COULD hurt the firm (inherent risk).
-Phase 2 measured how well the vendor protects itself (technical findings).
-This module combines them into one number per vendor: RESIDUAL RISK, the risk
-that is left after giving the vendor credit for the controls it has.
+Phases 2 and 4 measured how well the vendor protects itself. This module
+combines everything into one number per vendor: RESIDUAL RISK, the risk that
+is left after giving the vendor credit for the controls it has shown.
+
+There are three sources of evidence about controls:
+
+    technical      what we can observe ourselves (the Phase 2 DNS checks)
+    questionnaire  what the vendor tells us (Phase 4), checked against the
+                   technical findings where possible
+    assurance      whether the vendor holds an independent SOC 2 report
 
 The whole model fits in three lines:
 
-    control_gap = weighted average of the gaps from each evidence source
+    control_gap = weighted average of the gaps from each source that applies
                   (0.0 = every control is in place, 1.0 = none are)
 
     residual    = inherent x (1 - MAX_CONTROL_REDUCTION x (1 - control_gap))
@@ -36,6 +43,7 @@ from pathlib import Path
 from typing import NamedTuple, Optional
 
 from src.checks.findings import Finding
+from src.questionnaire.scoring import QuestionnaireResult, score_all_questionnaires
 
 from .tiering import DEFAULT_CSV, load_and_tier
 
@@ -60,8 +68,10 @@ UNKNOWN_POINTS = 10.0
 TECHNICAL_GAP_CAP = 50.0
 
 # How much each evidence source counts toward the control gap.
-# Phase 4 will add a third source (the questionnaire).
-SOURCE_WEIGHTS = {"technical": 0.6, "assurance": 0.4}
+#   technical      observed by us, so it is the strongest evidence
+#   questionnaire  detailed, but it is the vendor's own account
+#   assurance      a single yes/no/unknown entry, so it counts least
+SOURCE_WEIGHTS = {"technical": 0.4, "questionnaire": 0.4, "assurance": 0.2}
 
 # Gap for each value of the "has_soc2" column in vendors.csv.
 # "unknown" is nearly as bad as "no": a vendor that cannot show an independent
@@ -149,26 +159,29 @@ class Evaluation(NamedTuple):
     technical_points: float
     technical_gap: float
     assurance_gap: Optional[float]
+    questionnaire_gap: Optional[float]
     control_gap: float
     residual: float
 
 
-def evaluate(inherent: float, findings: list, soc2_status: str) -> Evaluation:
+def evaluate(inherent: float, findings: list, soc2_status: str,
+             questionnaire_gap: Optional[float] = None) -> Evaluation:
     points, tech_gap = technical_gap(findings)
     assur_gap = assurance_gap(soc2_status)
-    gap = combine_gaps({"technical": tech_gap, "assurance": assur_gap})
-    return Evaluation(points, tech_gap, assur_gap, gap, residual_score(inherent, gap))
+    gap = combine_gaps({"technical": tech_gap, "questionnaire": questionnaire_gap, "assurance": assur_gap})
+    return Evaluation(points, tech_gap, assur_gap, questionnaire_gap, gap, residual_score(inherent, gap))
 
 
 @dataclass(frozen=True)
 class Driver:
     """One thing that is pushing a vendor's score up, and what fixing it would be worth."""
-    source: str        # "technical" or "assurance"
-    rule_id: str       # for example "DMARC-001", or "SOC2" for the assurance source
+    source: str        # "technical", "questionnaire", or "assurance"
+    rule_id: str       # for example "DMARC-001", "Q17", or "SOC2"
     title: str
     status: str
-    points: float      # technical points charged (0 for the assurance source)
+    points: float      # technical points charged (0 for the other sources)
     reduction: float   # residual points that disappear if this one thing is fixed
+    best_case: bool = False   # True when the reduction assumes everything goes perfectly
 
 
 @dataclass(frozen=True)
@@ -181,52 +194,95 @@ class VendorScore:
     technical_points: float
     technical_gap: float
     assurance_gap: Optional[float]
+    questionnaire_status: str          # scored, no_response, expired, not_required, or not_provided
+    questionnaire_score: Optional[float]
+    questionnaire_gap: Optional[float]
     control_gap: float
     residual_score: float
     rating: str
     drivers: tuple     # biggest improvement first
 
 
-def score_vendor(vendor_id, vendor_name, inherent_score, inherent_tier,
-                 findings, soc2_status) -> VendorScore:
-    """Score one vendor and work out what is driving the result."""
+def score_vendor(vendor_id, vendor_name, inherent_score, inherent_tier, findings, soc2_status,
+                 questionnaire: Optional[QuestionnaireResult] = None) -> VendorScore:
+    """Score one vendor and work out what is driving the result.
+
+    Passing no questionnaire means that source does not apply.
+    """
     findings = list(findings)
-    base = evaluate(inherent_score, findings, soc2_status)
+    q_gap = None if questionnaire is None else questionnaire.gap
+    base = evaluate(inherent_score, findings, soc2_status, q_gap)
+
+    def residual_with(**changes) -> float:
+        args = {"findings": findings, "soc2_status": soc2_status, "questionnaire_gap": q_gap}
+        args.update(changes)
+        return evaluate(inherent_score, **args).residual
 
     drivers = []
+
+    # Technical findings: "what if only this one thing were fixed?" Swap the
+    # finding for a PASS, score again, and see how far the residual score drops.
     for index, finding in enumerate(findings):
         points = finding_points(finding)
         if points <= 0:
             continue
-        # "What if only this one thing were fixed?" Swap this finding for a
-        # PASS, score again, and see how far the residual score drops.
         fixed = findings[:index] + [replace(finding, status="PASS", severity="none")] + findings[index + 1:]
-        reduction = base.residual - evaluate(inherent_score, fixed, soc2_status).residual
+        reduction = base.residual - residual_with(findings=fixed)
         drivers.append(Driver("technical", finding.rule_id, finding.title,
                               finding.status, points, round(reduction, 1)))
 
-    if base.assurance_gap:     # a gap of 0.0 or None means nothing to fix
-        reduction = base.residual - evaluate(inherent_score, findings, "yes").residual
+    # Independent assurance. A gap of 0.0 or None means there is nothing to fix.
+    if base.assurance_gap:
+        reduction = base.residual - residual_with(soc2_status="yes")
         drivers.append(Driver("assurance", "SOC2", f"No verified SOC 2 report (status: {soc2_status})",
                               "FAIL" if base.assurance_gap >= 1.0 else "WARN", 0.0, round(reduction, 1)))
 
+    # Questionnaire.
+    if questionnaire is not None and q_gap:
+        if questionnaire.status == "scored":
+            for r in questionnaire.results:
+                if r.credit is None or r.credit >= 1.0:
+                    continue
+                reduction = base.residual - residual_with(questionnaire_gap=questionnaire.gap_if_fixed(r.question_id))
+                drivers.append(Driver("questionnaire", r.question_id, r.title or r.text,
+                                      "FAIL" if r.credit == 0.0 else "WARN", 0.0, round(reduction, 1)))
+        else:
+            # No response or an expired one. The value of getting a good response
+            # is a best case: it assumes the vendor answers perfectly.
+            label = "No questionnaire response" if questionnaire.status == "no_response" \
+                else "Questionnaire expired"
+            reduction = base.residual - residual_with(questionnaire_gap=0.0)
+            drivers.append(Driver("questionnaire", "QUESTIONNAIRE", label, "FAIL", 0.0,
+                                  round(reduction, 1), best_case=True))
+
     drivers.sort(key=lambda d: -d.reduction)
     score = round(base.residual, 1)
-    return VendorScore(vendor_id, vendor_name, inherent_score, inherent_tier, soc2_status,
-                       base.technical_points, base.technical_gap, base.assurance_gap,
-                       base.control_gap, score, rating_for(score), tuple(drivers))
+    return VendorScore(
+        vendor_id, vendor_name, inherent_score, inherent_tier, soc2_status,
+        base.technical_points, base.technical_gap, base.assurance_gap,
+        questionnaire.status if questionnaire is not None else "not_provided",
+        questionnaire.score if questionnaire is not None else None,
+        q_gap, base.control_gap, score, rating_for(score), tuple(drivers))
 
 
-def score_all(findings: list, vendors_csv: Path = DEFAULT_CSV) -> list:
-    """Score every vendor in the inventory, riskiest first."""
+def score_all(findings: list, vendors_csv: Path = DEFAULT_CSV, questionnaires: dict = None) -> list:
+    """Score every vendor in the inventory, riskiest first.
+
+    `questionnaires` maps vendor ID to a QuestionnaireResult. If it is not
+    given, the sample responses are scored. Pass {} to leave the questionnaire
+    source out entirely.
+    """
     with open(vendors_csv, newline="", encoding="utf-8") as f:
         soc2 = {row["vendor_id"]: row["has_soc2"] for row in csv.DictReader(f)}
+    if questionnaires is None:
+        questionnaires = score_all_questionnaires(findings, vendors_csv)
 
     scores = []
     for vendor in load_and_tier(vendors_csv):
-        mine = [f for f in findings if f.vendor_id == vendor["vendor_id"]]
-        scores.append(score_vendor(vendor["vendor_id"], vendor["vendor_name"], vendor["score"],
-                                   vendor["tier"], mine, soc2[vendor["vendor_id"]]))
+        vid = vendor["vendor_id"]
+        mine = [f for f in findings if f.vendor_id == vid]
+        scores.append(score_vendor(vid, vendor["vendor_name"], vendor["score"], vendor["tier"],
+                                   mine, soc2[vid], questionnaires.get(vid)))
     scores.sort(key=lambda s: (-s.residual_score, s.vendor_id))
     return scores
 
@@ -239,17 +295,28 @@ def _short(text: str, width: int) -> str:
     return text if len(text) <= width else text[: width - 3] + "..."
 
 
+def _questionnaire_label(s: VendorScore) -> str:
+    if s.questionnaire_status == "scored" and s.questionnaire_score is not None:
+        return f"{s.questionnaire_score:.0%}"
+    return {"no_response": "none", "expired": "expired"}.get(s.questionnaire_status, "-")
+
+
+def _reduction_text(d: Driver) -> str:
+    """The score change from a fix, such as '-9.6', or 'up to -12.8' when it assumes a perfect outcome."""
+    return f"up to -{d.reduction}" if d.best_case else f"-{d.reduction}"
+
+
 def print_ranking(scores: list) -> None:
-    print(f"{'#':<4}{'ID':<5}{'Vendor':<28}{'Inherent':>9}{'Residual':>10}  {'Rating':<10}Biggest driver")
-    print("-" * 112)
+    print(f"{'#':<4}{'ID':<5}{'Vendor':<28}{'Inherent':>9}{'Residual':>10}  {'Rating':<10}{'Quest.':<9}Biggest driver")
+    print("-" * 124)
     for rank, s in enumerate(scores, start=1):
         if s.drivers:
             top = s.drivers[0]
-            driver = _short(f"{top.rule_id} {top.title}", 42) + f" (-{top.reduction})"
+            driver = _short(f"{top.rule_id} {top.title}", 40) + f" ({_reduction_text(top)})"
         else:
             driver = "no open findings (risk comes from impact)"
         print(f"{rank:<4}{s.vendor_id:<5}{s.vendor_name:<28}{s.inherent_score:>9}{s.residual_score:>10}  "
-              f"{s.rating:<10}{driver}")
+              f"{s.rating:<10}{_questionnaire_label(s):<9}{driver}")
 
     print()
     print("   ".join(f"{r}: {sum(1 for s in scores if s.rating == r)}" for r in reversed(RATING_ORDER)))
@@ -257,17 +324,29 @@ def print_ranking(scores: list) -> None:
     fixes = sorted(((d, s) for s in scores for d in s.drivers), key=lambda pair: -pair[0].reduction)[:5]
     print("\nFive fixes that would lower risk the most:")
     for number, (driver, s) in enumerate(fixes, start=1):
-        print(f"  {number}. {s.vendor_name}: {driver.rule_id} {_short(driver.title, 46)}  "
-              f"(-{driver.reduction} points)")
+        print(f"  {number}. {s.vendor_name}: {driver.rule_id} {_short(driver.title, 40)}  "
+              f"({_reduction_text(driver)} points)")
+
+
+def _combination_text(parts: list) -> str:
+    """Show how the source gaps were combined, for example '0.4 x 0.80 + 0.4 x 0.25 + 0.2 x 0.60 = 0.53'."""
+    total_weight = sum(w for _, w, _ in parts)
+    terms = " + ".join(f"{w} x {g:.2f}" for _, w, g in parts)
+    combined = sum(w * g for _, w, g in parts) / total_weight
+    if len(parts) == 1:
+        return f"{parts[0][0]} only = {combined:.2f}"
+    if abs(total_weight - 1.0) < 1e-9:
+        return f"{terms} = {combined:.2f}"
+    return f"({terms}) / {total_weight:.1f} = {combined:.2f}"
 
 
 def print_explanation(s: VendorScore) -> None:
     """Show every step behind one vendor's score, so the number can be defended."""
-    w_tech, w_assur = SOURCE_WEIGHTS["technical"], SOURCE_WEIGHTS["assurance"]
+    w = SOURCE_WEIGHTS
     print(f"{s.vendor_id}  {s.vendor_name}")
     print(f"\n1. Inherent risk: {s.inherent_score} ({s.inherent_tier} tier, from Phase 1)")
 
-    print(f"\n2. Technical controls (weight {w_tech}): gap {s.technical_gap:.2f}")
+    print(f"\n2. Technical controls (weight {w['technical']}): gap {s.technical_gap:.2f}")
     technical = [d for d in s.drivers if d.source == "technical"]
     if technical:
         for d in sorted(technical, key=lambda d: -d.points):
@@ -276,23 +355,40 @@ def print_explanation(s: VendorScore) -> None:
     else:
         print("     no problems found" if s.technical_gap == 0 else "     no data: no credit given")
 
-    if s.assurance_gap is None:
-        print(f"\n3. Independent assurance: does not apply (status: {s.soc2_status})")
-        print(f"\n4. Control gap: technical only = {s.control_gap:.2f}")
+    if s.questionnaire_gap is None:
+        print(f"\n3. Questionnaire: does not apply (status: {s.questionnaire_status})")
     else:
-        print(f"\n3. Independent assurance (weight {w_assur}): SOC 2 status '{s.soc2_status}', "
+        if s.questionnaire_status == "scored":
+            detail = f"scored {s.questionnaire_score:.0%}"
+        elif s.questionnaire_status == "expired":
+            detail = "expired: counted as no response"
+        else:
+            detail = "no response: no evidence, no credit"
+        print(f"\n3. Questionnaire (weight {w['questionnaire']}): {detail}, gap {s.questionnaire_gap:.2f}")
+        for d in [d for d in s.drivers if d.source == "questionnaire" and not d.best_case][:5]:
+            print(f"     {d.rule_id:<5}{d.status:<5}  {d.title}")
+
+    if s.assurance_gap is None:
+        print(f"\n4. Independent assurance: does not apply (status: {s.soc2_status})")
+    else:
+        print(f"\n4. Independent assurance (weight {w['assurance']}): SOC 2 status '{s.soc2_status}', "
               f"gap {s.assurance_gap:.2f}")
-        print(f"\n4. Control gap: {w_tech} x {s.technical_gap:.2f} + {w_assur} x {s.assurance_gap:.2f}"
-              f" = {s.control_gap:.2f}")
+
+    parts = [("technical", w["technical"], s.technical_gap)]
+    if s.questionnaire_gap is not None:
+        parts.append(("questionnaire", w["questionnaire"], s.questionnaire_gap))
+    if s.assurance_gap is not None:
+        parts.append(("assurance", w["assurance"], s.assurance_gap))
+    print(f"\n5. Control gap: {_combination_text(parts)}")
 
     factor = 1 - MAX_CONTROL_REDUCTION * (1 - s.control_gap)
-    print(f"\n5. Residual = {s.inherent_score} x (1 - {MAX_CONTROL_REDUCTION} x (1 - {s.control_gap:.2f}))"
+    print(f"\n6. Residual = {s.inherent_score} x (1 - {MAX_CONTROL_REDUCTION} x (1 - {s.control_gap:.2f}))"
           f" = {s.inherent_score} x {factor:.3f} = {s.residual_score}  ->  {s.rating}")
 
     if s.drivers:
         print("\nBiggest improvements:")
         for d in s.drivers[:5]:
-            print(f"  -{d.reduction:<5} {d.rule_id}  {d.title}")
+            print(f"  {'up to ' if d.best_case else ''}-{d.reduction:<5} {d.rule_id}  {d.title}")
 
 
 # ---------------------------------------------------------------------------
@@ -321,7 +417,7 @@ def main(argv=None) -> int:
             return 2
         print_explanation(match)
     else:
-        print("SIMULATED DATA: fictional vendors and invented DNS records.\n")
+        print("SIMULATED DATA: fictional vendors, invented DNS records and invented answers.\n")
         print_ranking(scores)
 
     if args.json:

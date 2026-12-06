@@ -2,7 +2,35 @@
 
 A running log of problems hit while building VendorLens and what was changed because of them. Newest phase first.
 
+## Phase 4: Questionnaire and review tracker
+
+### A check that could not run is not a contradiction
+
+**What happened.** The first version of the "evidence beats claims" rule treated any non-passing finding as proof that a vendor's "yes" was wrong. That included ERROR, which means the DNS lookup failed. A timeout would have marked an honest vendor as a liar.
+
+**The fix.** Only WARN and FAIL contradict a claim. An ERROR leaves the claim standing. A test covers it, and one of the deliberately planted bugs (adding ERROR back into the rule) is caught by that test.
+
+**Takeaway.** This is the Phase 2 lesson again: keep "I could not tell" separate from "it is wrong", in every new feature that touches evidence.
+
+### Answers expire, and expiry can change a rating
+
+LedgerWorks went from Medium (42.8) to High (53.8) when the questionnaire was added, with no change in its real security. Its response from October 2025 passed its one-year due date, and an expired response is treated as none. This looked odd at first. It is the intended result: the score reflects what the firm can currently *show*, not what was true a year ago. The documentation says so, and the tracker flags the expired response.
+
+### A "fix" can be a guess
+
+Fixing a DMARC record has a known payoff. Getting a missing questionnaire answered does not, because nobody knows what the vendor will say. The risk tool first showed "-12.8" as if it were certain. Those drivers are now marked `best_case`, printed as "up to -12.8", and explained in the methodology. Showing a best case as a fact would have been the kind of quiet overstatement that makes a risk score untrustworthy.
+
+### The same weakness can be counted twice
+
+The questionnaire asks about DMARC (Q19) and the technical checks measure DMARC. A vendor with a weak policy is penalized in both. Removing the question would lose a useful cross-check, so it stays, and the size of the overlap was measured instead: 3 of 51 questionnaire points, and 0.9 points on PropertyPilot's 60.5 score. It is listed under Limits in [scoring-methodology.md](scoring-methodology.md).
+
+### Adding a source meant rewriting Phase 3's expectations
+
+Adding the third evidence source changed 11 Phase 3 tests, because the right answers changed (Keystone moved from 71.0 to 74.9, the counts from 1/3/8/3 to 1/4/7/3). The tests were edited deliberately, one by one, to match numbers worked out by hand, not regenerated from the program's output. The sensitivity check was then re-run (36 combinations, Keystone first in all 36, Critical in 33).
+
 ## Phase 3: Scoring
+
+> Numbers in this section are from Phase 3, before the questionnaire was added. See Phase 4 above for how they changed.
 
 ### A vendor with perfect controls can still be rated High
 

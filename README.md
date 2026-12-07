@@ -190,4 +190,4 @@ The program follows supplier-risk ideas in NIST CSF 2.0 (Supply Chain Risk Manag
 
 ## About
 
-Built by Fernyzinho ([FCortezSecurity](https://github.com/FCortezSecurity)) as a GRC portfolio project, with Claude as a pair-programming partner. Security+ and PenTest+.
+Built by Fernando Cortez Jr. ([FCortezSecurity](https://github.com/FCortezSecurity)) as a GRC portfolio project, with Claude as a pair-programming partner. Security+ and PenTest+.

@@ -29,24 +29,43 @@ The written program (roles, lifecycle, review schedule, exceptions) is in [progr
 ## How it fits together
 
 ```mermaid
-%%{init: {"flowchart": {"ranker": "longest-path"}}}%%
-flowchart TB
-    V["Vendor inventory"] --> T["<b>Tiering</b><br/>inherent risk"]
-    D["DNS records"] --> C["<b>SPF and DMARC checks</b>"]
-    Q["Questionnaire answers"] --> QS["<b>Questionnaire scoring</b><br/>claims checked, answers expire"]
-    S["SOC 2 status"] --> G
+flowchart LR
+    subgraph IN["Inputs (data/)"]
+        V["Vendor inventory"]
+        D["DNS records<br/>simulated or live"]
+        Q["Questionnaire answers"]
+        S["SOC 2 status<br/>yes / no / unknown"]
+        F["Fix scenario"]
+    end
 
-    C -. "contradicts claims" .-> QS
-    C --> G["<b>Control gap</b><br/>technical 0.4, questionnaire 0.4, SOC 2 0.2"]
-    QS --> G
-    QS --> TR["<b>Review tracker</b><br/>overdue, due soon, expired"]
+    T["<b>src/scoring</b> tiering<br/>Inherent risk from data sensitivity,<br/>access and business criticality"]
+    C["<b>src/checks</b><br/>SPF and DMARC rules"]
+    QS["<b>src/questionnaire</b><br/>25 weighted questions<br/>claims checked against evidence<br/>answers expire"]
+    TR["Review tracker<br/>overdue, due soon,<br/>expired, renewing"]
 
-    T --> R["<b>Residual risk and rating</b><br/>never below 60% of inherent"]
-    G --> R
+    subgraph RISK["src/scoring: residual risk"]
+        G["Control gap<br/>0.4 technical, 0.4 questionnaire, 0.2 SOC 2"]
+        R["Residual = inherent x (1 - 0.4 x (1 - gap))<br/>never below 60% of inherent"]
+        RT["Rating<br/>Critical 70+, High 50+, Medium 30+, Low"]
+        G --> R --> RT
+    end
 
-    R --> REM["<b>Fix-and-remeasure</b>"]
-    R --> RPT["<b>Executive summary</b>"]
-    R --> DASH["<b>Dashboard</b><br/>6 tabs"]
+    subgraph OUT["Outputs"]
+        REM["<b>src/remediation</b><br/>Fix-and-remeasure"]
+        RPT["<b>src/reporting</b><br/>Executive summary"]
+        DASH["<b>src/dashboard</b><br/>Streamlit, 6 tabs"]
+    end
+
+    V --> T --> R
+    D --> C --> G
+    C -. "evidence contradicts claims (Q19)" .-> QS
+    Q --> QS --> G
+    QS --> TR
+    S --> G
+    F --> REM
+    RT --> REM
+    RT --> RPT
+    RT --> DASH
     TR --> RPT
     TR --> DASH
     REM --> DASH
@@ -148,11 +167,13 @@ These are the choices that make the numbers trustworthy. Each is explained, with
 
 ## The dashboard
 
-Six tabs: overview, vendor detail, review tracker, remediation, executive summary, and how it works. It reads the sample data, runs on your machine, and binds to `127.0.0.1` only. Click any screenshot for the full-size image.
+Six tabs: overview, vendor detail, review tracker, remediation, executive summary, and how it works. The screenshots below show the main ones. It reads the sample data, runs on your machine, and binds to `127.0.0.1` only. Click any screenshot for the full-size image.
 
 [![Overview: inherent versus residual risk](docs/images/dashboard-overview.png)](docs/images/dashboard-overview.png)
 
 [![Vendor detail with the what-if tool](docs/images/dashboard-vendor.png)](docs/images/dashboard-vendor.png)
+
+*In this what-if, all four open findings are fixed at once, including a perfect questionnaire, so the score falls to the 48.0 floor (60% of inherent risk). The step-by-step demo further down stops at 49.4 because it leaves a few small items open.*
 
 [![Review tracker](docs/images/dashboard-tracker.png)](docs/images/dashboard-tracker.png)
 

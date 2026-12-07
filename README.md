@@ -29,43 +29,23 @@ The written program (roles, lifecycle, review schedule, exceptions) is in [progr
 ## How it fits together
 
 ```mermaid
-flowchart LR
-    subgraph IN["Inputs (data/)"]
-        V["Vendor inventory"]
-        D["DNS records<br/>simulated or live"]
-        Q["Questionnaire answers"]
-        S["SOC 2 status<br/>yes / no / unknown"]
-        F["Fix scenario"]
-    end
+flowchart TB
+    V["Vendor inventory"] --> T["<b>Tiering</b><br/>inherent risk"]
+    D["DNS records"] --> C["<b>SPF and DMARC checks</b>"]
+    Q["Questionnaire answers"] --> QS["<b>Questionnaire scoring</b><br/>claims checked, answers expire"]
+    S["SOC 2 status"] --> G
 
-    T["<b>src/scoring</b> tiering<br/>Inherent risk from data sensitivity,<br/>access and business criticality"]
-    C["<b>src/checks</b><br/>SPF and DMARC rules"]
-    QS["<b>src/questionnaire</b><br/>25 weighted questions<br/>claims checked against evidence<br/>answers expire"]
-    TR["Review tracker<br/>overdue, due soon,<br/>expired, renewing"]
+    C -. "contradicts claims" .-> QS
+    C --> G["<b>Control gap</b><br/>technical 0.4, questionnaire 0.4, SOC 2 0.2"]
+    QS --> G
+    QS --> TR["<b>Review tracker</b><br/>overdue, due soon, expired"]
 
-    subgraph RISK["src/scoring: residual risk"]
-        G["Control gap<br/>0.4 technical, 0.4 questionnaire, 0.2 SOC 2"]
-        R["Residual = inherent x (1 - 0.4 x (1 - gap))<br/>never below 60% of inherent"]
-        RT["Rating<br/>Critical 70+, High 50+, Medium 30+, Low"]
-        G --> R --> RT
-    end
+    T --> R["<b>Residual risk and rating</b><br/>never below 60% of inherent"]
+    G --> R
 
-    subgraph OUT["Outputs"]
-        REM["<b>src/remediation</b><br/>Fix-and-remeasure"]
-        RPT["<b>src/reporting</b><br/>Executive summary"]
-        DASH["<b>src/dashboard</b><br/>Streamlit, 6 tabs"]
-    end
-
-    V --> T --> R
-    D --> C --> G
-    C -. "evidence contradicts claims (Q19)" .-> QS
-    Q --> QS --> G
-    QS --> TR
-    S --> G
-    F --> REM
-    RT --> REM
-    RT --> RPT
-    RT --> DASH
+    R --> REM["<b>Fix-and-remeasure</b>"]
+    R --> RPT["<b>Executive summary</b>"]
+    R --> DASH["<b>Dashboard</b><br/>6 tabs"]
     TR --> RPT
     TR --> DASH
     REM --> DASH

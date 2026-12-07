@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-files: |
+            requirements.txt
+            requirements-dashboard.txt
+      - name: Install dependencies (including the dashboard, so its tests run)
+        run: pip install -r requirements-dashboard.txt
+      - name: Run the tests
+        run: python -m pytest -q
+      - name: Smoke-test the command-line tools
+        run: |
+          python -m src.scoring.risk > /dev/null
+          python -m src.questionnaire.tracker > /dev/null
+          python -m src.remediation.scenario > /dev/null
+          python -m src.reporting.summary > /dev/null
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t vendorlens .
+      - name: Run the tests inside the image
+        run: docker run --rm vendorlens python -m pytest -q

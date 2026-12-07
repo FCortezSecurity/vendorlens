@@ -10,7 +10,7 @@ VendorLens answers the question a manager actually asks: *"Which vendor should I
 
 > **Everything here is simulated.** The firm (Sandstone Harbor Realty Group, a fictional commercial real estate company), its 15 vendors, their DNS records and their questionnaire answers are invented. See [the firm profile](docs/firm-profile.md).
 
-![Vendor ranking by residual risk](docs/images/ranking.png)
+[![Vendor ranking by residual risk](docs/images/ranking.png)](docs/images/ranking.png)
 
 ## What it does
 
@@ -25,6 +25,53 @@ VendorLens answers the question a manager actually asks: *"Which vendor should I
 | If a vendor fixes things, does the score move? | **Fix-and-remeasure demo** with every step re-scored | [remediation-demo.md](docs/remediation-demo.md) |
 
 The written program (roles, lifecycle, review schedule, exceptions) is in [program-overview.md](docs/program-overview.md). The code exists to run that program, not the other way round.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    subgraph IN["Inputs (data/)"]
+        V["Vendor inventory"]
+        D["DNS records<br/>simulated or live"]
+        Q["Questionnaire answers"]
+        S["SOC 2 status<br/>yes / no / unknown"]
+        F["Fix scenario"]
+    end
+
+    T["<b>src/scoring</b> tiering<br/>Inherent risk from data sensitivity,<br/>access and business criticality"]
+    C["<b>src/checks</b><br/>SPF and DMARC rules"]
+    QS["<b>src/questionnaire</b><br/>25 weighted questions<br/>claims checked against evidence<br/>answers expire"]
+    TR["Review tracker<br/>overdue, due soon,<br/>expired, renewing"]
+
+    subgraph RISK["src/scoring: residual risk"]
+        G["Control gap<br/>0.4 technical, 0.4 questionnaire, 0.2 SOC 2"]
+        R["Residual = inherent x (1 - 0.4 x (1 - gap))<br/>never below 60% of inherent"]
+        RT["Rating<br/>Critical 70+, High 50+, Medium 30+, Low"]
+        G --> R --> RT
+    end
+
+    subgraph OUT["Outputs"]
+        REM["<b>src/remediation</b><br/>Fix-and-remeasure"]
+        RPT["<b>src/reporting</b><br/>Executive summary"]
+        DASH["<b>src/dashboard</b><br/>Streamlit, 6 tabs"]
+    end
+
+    V --> T --> R
+    D --> C --> G
+    C -. "evidence contradicts claims (Q19)" .-> QS
+    Q --> QS --> G
+    QS --> TR
+    S --> G
+    F --> REM
+    RT --> REM
+    RT --> RPT
+    RT --> DASH
+    TR --> RPT
+    TR --> DASH
+    REM --> DASH
+```
+
+*Each box is a module in `src/`. **Tier** is inherent risk, before controls. **Rating** is residual risk, after controls. They differ by design, so the tier counts (4 / 5 / 3 / 3) and the rating counts (1 / 4 / 7 / 3) are both correct.*
 
 ## Quick start
 
@@ -84,9 +131,9 @@ residual    = inherent x (1 - 0.4 x (1 - control gap))
 rating      = Critical (70+), High (50+), Medium (30+), Low (below 30)
 ```
 
-Two properties are covered by tests: with no evidence, residual equals inherent (**no evidence, no credit**), and with perfect controls it still leaves 60% of inherent risk (**even good vendors get breached**).
+Two properties are covered by tests: with no evidence, residual equals inherent (**no evidence, no credit**), and with perfect controls it still leaves 60% of inherent risk (**even good vendors get breached**). The 60% floor is a design choice in this model, not a universal rule.
 
-![Every step of one vendor's score](docs/images/explain-keystone.png)
+[![Every step of one vendor's score](docs/images/explain-keystone.png)](docs/images/explain-keystone.png)
 
 ## Design decisions worth reading about
 
@@ -94,7 +141,7 @@ These are the choices that make the numbers trustworthy. Each is explained, with
 
 - **Evidence beats claims.** PropertyPilot answered "yes" to "Is DMARC enforced?" but publishes `p=none`. The answer earns nothing and the vendor is flagged.
 
-  ![A vendor claim contradicted by technical evidence](docs/images/claim-contradicted.png)
+  [![A vendor claim contradicted by technical evidence](docs/images/claim-contradicted.png)](docs/images/claim-contradicted.png)
 
 - **"I could not tell" is not "it is wrong."** A DNS timeout is an ERROR, kept separate from FAIL. It never contradicts a vendor's claim and never invents a finding.
 - **Answers expire.** An expired questionnaire counts as none. LedgerWorks moved from Medium to High with no change in its security, because the firm's *knowledge* of it lapsed.
@@ -108,27 +155,27 @@ These are the choices that make the numbers trustworthy. Each is explained, with
 <details>
 <summary>Tiering, email checks, a high-impact vendor, and the review tracker</summary>
 
-![Vendor tiers](docs/images/tiering.png)
+[![Vendor tiers](docs/images/tiering.png)](docs/images/tiering.png)
 
-![SPF and DMARC findings](docs/images/email-checks.png)
+[![SPF and DMARC findings](docs/images/email-checks.png)](docs/images/email-checks.png)
 
-![Skybridge: perfect controls still leave a High rating](docs/images/explain-skybridge.png)
+[![Skybridge: perfect controls still leave a High rating](docs/images/explain-skybridge.png)](docs/images/explain-skybridge.png)
 
-![Review tracker](docs/images/tracker.png)
+[![Review tracker](docs/images/tracker.png)](docs/images/tracker.png)
 
 </details>
 
 ## The dashboard
 
-Six tabs: overview, vendor detail, review tracker, remediation, executive summary, and how it works. It reads the sample data, runs on your machine, and binds to `127.0.0.1` only.
+Six tabs: overview, vendor detail, review tracker, remediation, executive summary, and how it works. It reads the sample data, runs on your machine, and binds to `127.0.0.1` only. Click any screenshot for the full-size image.
 
-![Overview: inherent versus residual risk](docs/images/dashboard-overview.png)
+[![Overview: inherent versus residual risk](docs/images/dashboard-overview.png)](docs/images/dashboard-overview.png)
 
-![Vendor detail with the what-if tool](docs/images/dashboard-vendor.png)
+[![Vendor detail with the what-if tool](docs/images/dashboard-vendor.png)](docs/images/dashboard-vendor.png)
 
-![Review tracker](docs/images/dashboard-tracker.png)
+[![Review tracker](docs/images/dashboard-tracker.png)](docs/images/dashboard-tracker.png)
 
-![Executive summary](docs/images/executive-summary.png)
+[![Executive summary](docs/images/executive-summary.png)](docs/images/executive-summary.png)
 
 ## Fix and remeasure
 
@@ -145,9 +192,9 @@ Five simulated fixes are applied to Keystone one at a time, and the whole progra
 
 Two honest details: publishing DMARC was *estimated* at -6.4 points but *measured* at -4.5, because the new record starts as a warning; and 49.4 is only 0.6 below the High cut-off, so the report calls the result borderline instead of presenting "Medium" as certain.
 
-![Fix-and-remeasure report](docs/images/remediation-report.png)
+[![Fix-and-remeasure report](docs/images/remediation-report.png)](docs/images/remediation-report.png)
 
-![Remediation tab](docs/images/dashboard-remediation.png)
+[![Remediation tab](docs/images/dashboard-remediation.png)](docs/images/dashboard-remediation.png)
 
 ## How it was tested
 
@@ -157,7 +204,7 @@ Two honest details: publishing DMARC was *estimated* at -6.4 points but *measure
 - **Looked at, not just tested.** Charts were opened in a real browser, because a chart can be wrong with every test green.
 - **CI** runs the tests on Python 3.12, 3.13 and 3.14 for every push.
 
-![Tests passing](docs/images/tests-passing.png)
+[![Tests passing](docs/images/tests-passing.png)](docs/images/tests-passing.png)
 
 ## Limits
 
@@ -173,15 +220,15 @@ The full list is in [scoring-methodology.md](docs/scoring-methodology.md#limits)
 ## Project layout
 
 ```
-data/            sample vendors, DNS records, questionnaire, answers, remediation scenario
-docs/            the program and methodology documents, and docs/images
-src/scoring/     tiering (inherent risk) and residual-risk scoring
-src/checks/      SPF and DMARC checks, simulated and live DNS
+data/               sample vendors, DNS records, questionnaire, answers, remediation scenario
+docs/               the program and methodology documents, and docs/images
+src/scoring/        tiering (inherent risk) and residual-risk scoring
+src/checks/         SPF and DMARC checks, simulated and live DNS
 src/questionnaire/  questions, scoring, shelf life, review tracker
-src/remediation/ fix-and-remeasure scenario
-src/reporting/   executive summary
-src/dashboard/   Streamlit dashboard (data layer and page)
-tests/           411 tests
+src/remediation/    fix-and-remeasure scenario
+src/reporting/      executive summary
+src/dashboard/      Streamlit dashboard (data layer and page)
+tests/              411 tests
 ```
 
 ## Frameworks

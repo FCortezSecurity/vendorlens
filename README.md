@@ -29,6 +29,7 @@ The written program (roles, lifecycle, review schedule, exceptions) is in [progr
 ## How it fits together
 
 ```mermaid
+%%{init: {"flowchart": {"ranker": "longest-path"}}}%%
 flowchart TB
     V["Vendor inventory"] --> T["<b>Tiering</b><br/>inherent risk"]
     D["DNS records"] --> C["<b>SPF and DMARC checks</b>"]

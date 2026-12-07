@@ -148,7 +148,7 @@ These are the choices that make the numbers trustworthy. Each is explained, with
 - **Missing evidence is never good news.** No data gives no credit; an unknown SOC 2 status counts as 0.6; a missing questionnaire is a full gap.
 - **Best cases are labelled.** "Up to -12.8" assumes a perfect questionnaire. It is shown as a best case, not a promise.
 - **Borderline results are flagged.** Sensitivity runs showed Keystone ranked first in all 36 combinations of assumptions but rated Critical in only 33. The label depends on where the line is drawn, and the docs say so.
-- **The what-if re-runs the model.** Fixes are not added up, because the sources are averaged and the technical gap has a ceiling.
+- **The what-if re-runs the model.** Fixing everything reaches the floor, but partial fixes don't simply add up, because the sources are averaged and the technical gap has a ceiling.
 
 ## More command-line output
 
